@@ -1,0 +1,2662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Public demo — Archival File Explorer &amp; GEDCOM Inspector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-canvas: #F2F5F8;
+    --bg-surface: #FFFFFF;
+    --bg-sidebar: #E9EEF3;
+    --bg-subtle: #F7F9FB;
+    --ink-primary: #16222E;
+    --ink-secondary: #3A4D60;
+    --ink-muted: #5F7387;
+    --accent-indigo: #1B4B78;
+    --accent-indigo-soft: #E5EFF8;
+    --accent-emerald: #17664E;
+    --accent-emerald-soft: #E3F3ED;
+    --accent-amber: #945614;
+    --accent-amber-soft: #FBF1E3;
+    --accent-crimson: #9B2C2C;
+    --accent-crimson-soft: #FCECEC;
+    --border: #D2DCE5;
+    --border-strong: #B8C7D6;
+    --shadow-sm: 0 1px 2px rgba(22, 34, 46, 0.06);
+    --shadow-md: 0 6px 20px rgba(22, 34, 46, 0.08);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Cascadia Code', Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: var(--font-sans);
+    background: var(--bg-canvas);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Layout Shell */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 18px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    z-index: 20;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 240px;
+  }
+  .brand-mark {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: var(--accent-indigo);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink-primary);
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .folder-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-canvas);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .pill-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .pill-btn:hover { background: rgba(27, 75, 120, 0.07); }
+  .pill-btn.active {
+    background: var(--bg-surface);
+    color: var(--accent-indigo);
+    box-shadow: var(--shadow-sm);
+  }
+  .pill-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .dot-imp { background: var(--accent-emerald); }
+  .dot-raw { background: var(--accent-amber); }
+
+  .search-wrap {
+    margin-left: auto;
+    position: relative;
+    width: 290px;
+    max-width: 34vw;
+  }
+  .search-input {
+    width: 100%;
+    padding: 7px 12px 7px 34px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    background: var(--bg-subtle);
+    color: var(--ink-primary);
+    outline: none;
+  }
+  .search-input:focus {
+    background: var(--bg-surface);
+    border-color: var(--accent-indigo);
+    box-shadow: 0 0 0 3px rgba(27, 75, 120, 0.12);
+  }
+  .search-icon {
+    position: absolute; left: 10px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+
+  /* Main Split */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Left File Tree Sidebar */
+  .sidebar {
+    width: 330px;
+    min-width: 260px;
+    max-width: 440px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+  .sidebar-actions {
+    display: flex; gap: 6px;
+  }
+  .mini-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .mini-btn:hover { border-color: var(--accent-indigo); color: var(--accent-indigo); }
+
+  .tree-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 6px 24px;
+  }
+
+  .tree-root-card {
+    margin-bottom: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .tree-root-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid transparent;
+    transition: background 0.12s;
+  }
+  .tree-root-card.open .tree-root-head {
+    border-bottom-color: var(--border);
+  }
+  .tree-root-head:hover { background: var(--bg-subtle); }
+  .tree-root-head.root-imp { border-left: 4px solid var(--accent-emerald); }
+  .tree-root-head.root-raw { border-left: 4px solid var(--accent-amber); }
+  .root-name {
+    font-weight: 700;
+    font-size: 14px;
+    flex: 1;
+    direction: rtl;
+    text-align: right;
+  }
+  .root-tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 99px;
+  }
+  .root-tag.imp { background: var(--accent-emerald-soft); color: var(--accent-emerald); }
+  .root-tag.raw { background: var(--accent-amber-soft); color: var(--accent-amber); }
+
+  .tree-children {
+    padding: 4px 4px 6px;
+  }
+  .tree-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--ink-primary);
+    user-select: none;
+    transition: background 0.1s;
+  }
+  .tree-row:hover { background: #EDF2F7; }
+  .tree-row.selected {
+    background: var(--accent-indigo);
+    color: #fff;
+  }
+  .tree-row.selected .row-meta,
+  .tree-row.selected .chev { color: rgba(255,255,255,0.85); }
+  .tree-row.selected .kind-badge {
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+  }
+  .chev {
+    width: 14px; text-align: center;
+    font-size: 10px;
+    color: var(--ink-muted);
+    flex-shrink: 0;
+  }
+  .row-icon {
+    width: 18px; height: 18px;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    font-size: 13px;
+  }
+  .row-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    unicode-bidi: plaintext;
+  }
+  .kind-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .kb-ged { background: var(--accent-indigo-soft); color: var(--accent-indigo); }
+  .kb-map { background: #EFE6FA; color: #5B2E91; }
+  .kb-scan { background: var(--accent-emerald-soft); color: var(--accent-emerald); }
+  .kb-raw { background: var(--accent-amber-soft); color: var(--accent-amber); }
+  .kb-photo { background: #E4F2F7; color: #19617A; }
+  .kb-md { background: #ECEFF2; color: var(--ink-secondary); }
+
+  /* Right Main Pane */
+  .main-pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-canvas);
+  }
+  .breadcrumb-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 20px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink-muted);
+    flex-wrap: wrap;
+  }
+  .crumb-btn {
+    border: none; background: transparent;
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 5px;
+    border-radius: 4px;
+  }
+  .crumb-btn:hover { background: var(--bg-canvas); color: var(--accent-indigo); }
+  .crumb-current { color: var(--ink-primary); font-weight: 700; }
+
+  .bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .action-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.14s;
+  }
+  .action-btn:hover {
+    border-color: var(--accent-indigo);
+    color: var(--accent-indigo);
+    background: var(--accent-indigo-soft);
+  }
+  .action-btn.primary {
+    background: var(--accent-indigo);
+    border-color: var(--accent-indigo);
+    color: #fff;
+  }
+  .action-btn.primary:hover {
+    background: #143A5E;
+    color: #fff;
+  }
+
+  .viewer-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 24px 40px;
+  }
+  .viewer-body.no-pad {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Overview / Folder Grid */
+  .hero-banner {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 22px 24px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .hero-banner h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .hero-banner p {
+    margin: 0;
+    color: var(--ink-secondary);
+    font-size: 14px;
+    max-width: 68ch;
+    line-height: 1.55;
+  }
+  .stat-strip {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    min-width: 112px;
+  }
+  .stat-val {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent-indigo);
+    line-height: 1.1;
+  }
+  .stat-val.em { color: var(--accent-emerald); }
+  .stat-val.am { color: var(--accent-amber); }
+  .stat-lbl {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 3px;
+  }
+
+  .section-heading {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    margin: 18px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .folder-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 14px;
+  }
+  .item-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.14s, box-shadow 0.14s, transform 0.14s;
+    display: flex;
+    flex-direction: column;
+  }
+  .item-card:hover {
+    border-color: var(--accent-indigo);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+  .item-thumb {
+    height: 165px;
+    background: #DFE5EC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  .item-thumb img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .item-thumb.ged-thumb {
+    background: linear-gradient(135deg, #1B4B78 0%, #245F8F 100%);
+    color: #fff;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+    text-align: center;
+  }
+  .item-thumb.ged-thumb.raw {
+    background: linear-gradient(135deg, #8F5213 0%, #B36E24 100%);
+  }
+  .item-thumb.dir-thumb {
+    background: var(--bg-subtle);
+    color: var(--accent-indigo);
+    flex-direction: column;
+    gap: 6px;
+  }
+  .item-body {
+    padding: 12px 14px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .item-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    unicode-bidi: plaintext;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .item-sub {
+    font-size: 12px;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* GEDCOM VIEWER (HERO FEATURE) */
+  .ged-tabs-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 24px 0;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .ged-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .ged-tab {
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    padding: 10px 16px;
+    border-bottom: 2.5px solid transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .ged-tab:hover { color: var(--ink-primary); }
+  .ged-tab.active {
+    color: var(--accent-indigo);
+    border-bottom-color: var(--accent-indigo);
+  }
+  .tab-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: var(--bg-canvas);
+    color: var(--ink-secondary);
+  }
+  .ged-tab.active .tab-pill {
+    background: var(--accent-indigo-soft);
+    color: var(--accent-indigo);
+  }
+
+  .ged-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px 44px;
+  }
+
+  /* HEAD Dossier */
+  .head-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent-indigo);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  .head-panel.raw-mode {
+    border-left-color: var(--accent-amber);
+  }
+  .head-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .head-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 4px;
+    unicode-bidi: plaintext;
+  }
+  .head-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+  .meta-chip {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+  .meta-chip.good { background: var(--accent-emerald-soft); border-color: #B4DFD0; color: var(--accent-emerald); }
+  .meta-chip.warn { background: var(--accent-amber-soft); border-color: #ECCEA6; color: var(--accent-amber); }
+
+  .head-notes {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .head-note-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 14px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    direction: rtl;
+    text-align: right;
+  }
+  .head-note-box.warn-box {
+    background: var(--accent-amber-soft);
+    border-color: #EBD0AB;
+  }
+
+  /* Structure Split inside GEDCOM Tab 1 */
+  .ged-structure-layout {
+    display: grid;
+    grid-template-columns: 270px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) {
+    .ged-structure-layout { grid-template-columns: 1fr; }
+  }
+  .outline-rail {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - 220px);
+    overflow-y: auto;
+  }
+  .outline-group-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin: 10px 4px 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .outline-group-title:first-child { margin-top: 2px; }
+  .outline-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--ink-primary);
+  }
+  .outline-item:hover { background: var(--accent-indigo-soft); }
+  .id-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--bg-canvas);
+    color: var(--accent-indigo);
+    flex-shrink: 0;
+  }
+  .id-tag.fam { color: var(--accent-emerald); background: var(--accent-emerald-soft); }
+  .id-tag.obj { color: #5B2E91; background: #EFE6FA; }
+
+  /* Family Graph Cards */
+  .fam-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .fam-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+  }
+  .fam-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .fam-parents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+    direction: rtl;
+  }
+  .fam-children {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    direction: rtl;
+  }
+  .person-pill {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-subtle);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 99px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .person-pill:hover {
+    border-color: var(--accent-indigo);
+    background: var(--accent-indigo-soft);
+    color: var(--accent-indigo);
+  }
+  .sex-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .sex-m { background: #2A6EA6; }
+  .sex-f { background: #B8477B; }
+  .sex-u { background: #8A99A8; }
+  .fam-note {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    direction: rtl;
+    text-align: right;
+    line-height: 1.5;
+  }
+
+  /* Individual Cards */
+  .indi-list {
+    display: grid;
+    gap: 14px;
+  }
+  .indi-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    scroll-margin-top: 16px;
+    transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .indi-card.flash {
+    border-color: var(--accent-indigo);
+    box-shadow: 0 0 0 3px rgba(27, 75, 120, 0.2);
+  }
+  .indi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .indi-name-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    direction: rtl;
+    flex-wrap: wrap;
+  }
+  .indi-name {
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .indi-subtag {
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: var(--bg-subtle);
+    padding: 2px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+  }
+  .events-list {
+    margin-top: 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .event-row {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: grid;
+    gap: 5px;
+  }
+  .event-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ev-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--accent-indigo);
+    color: #fff;
+  }
+  .ev-badge.deat { background: #7D2626; }
+  .ev-badge.buri { background: #5B3E6E; }
+  .ev-badge.occu { background: #17664E; }
+  .ev-badge.resi { background: #1B4B78; }
+  .ev-badge.even { background: #945614; }
+  .ev-date {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-indigo);
+    background: var(--accent-indigo-soft);
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .ev-val {
+    font-size: 13.5px;
+    font-weight: 600;
+    unicode-bidi: plaintext;
+  }
+  .ev-detail {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    direction: rtl;
+    text-align: right;
+    line-height: 1.55;
+  }
+  .coord-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    background: var(--accent-emerald-soft);
+    color: var(--accent-emerald);
+    border: 1px solid #B4DFD0;
+    padding: 2px 8px;
+    border-radius: 5px;
+    text-decoration: none;
+  }
+  .coord-pill:hover { background: #D2ECE2; }
+
+  .indi-notes {
+    margin-top: 10px;
+    display: grid;
+    gap: 6px;
+  }
+  .indi-note-item {
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--ink-secondary);
+    background: #FAFBFD;
+    border-right: 3px solid var(--border-strong);
+    padding: 8px 12px;
+    border-radius: 4px;
+    direction: rtl;
+    text-align: right;
+    white-space: pre-wrap;
+  }
+  .indi-note-item.source-note {
+    border-right-color: var(--accent-indigo);
+    background: var(--accent-indigo-soft);
+    color: var(--ink-primary);
+    font-weight: 500;
+  }
+  .indi-media-strip {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .mini-media-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    border-radius: 8px;
+    padding: 5px 10px 5px 5px;
+    cursor: pointer;
+    max-width: 280px;
+  }
+  .mini-media-card:hover {
+    border-color: var(--accent-indigo);
+    background: var(--accent-indigo-soft);
+  }
+  .mini-media-card img {
+    width: 44px; height: 44px;
+    object-fit: cover;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .mini-media-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    unicode-bidi: plaintext;
+  }
+
+  /* Tab 2: Syntax Highlighted GEDCOM Code Inspector */
+  .syntax-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .filter-chip {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .filter-chip.active {
+    background: var(--accent-indigo);
+    border-color: var(--accent-indigo);
+    color: #fff;
+  }
+  .boiler-alert {
+    background: var(--accent-amber-soft);
+    border: 1px solid #EBD0AB;
+    color: var(--accent-amber);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ged-code-box {
+    background: #141E28;
+    color: #E2EAF2;
+    border-radius: var(--radius-md);
+    border: 1px solid #263646;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    overflow-x: auto;
+    padding: 14px 0;
+  }
+  .ged-line {
+    display: flex;
+    padding: 0 16px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .ged-line:hover { background: rgba(255,255,255,0.05); }
+  .ged-line.lvl0 {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    background: rgba(56, 139, 253, 0.08);
+  }
+  .ged-line.lvl0:first-child { margin-top: 0; border-top: none; }
+  .gl-num {
+    width: 44px;
+    color: #5C7288;
+    user-select: none;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 12px;
+  }
+  .gl-body { flex: 1; min-width: 0; }
+  .tk-lvl { color: #7AA2C9; font-weight: 600; }
+  .tk-lvl0 { color: #67D3B0; font-weight: 700; }
+  .tk-tag { color: #7CC4FA; font-weight: 600; }
+  .tk-tag0 { color: #F7C97E; font-weight: 700; }
+  .tk-id {
+    color: #A8E6CF;
+    background: rgba(168, 230, 207, 0.12);
+    padding: 0 4px;
+    border-radius: 3px;
+    cursor: pointer;
+    text-decoration: underline dotted;
+  }
+  .tk-id:hover { background: rgba(168, 230, 207, 0.28); }
+  .tk-date { color: #F9B872; font-weight: 500; }
+  .tk-coord { color: #86E3CE; }
+  .tk-val { color: #E8EFF6; font-family: var(--font-sans), var(--font-mono); }
+
+  /* Tab 3: Coordinates Table */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    font-size: 13px;
+  }
+  .data-table th {
+    text-align: left;
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    font-weight: 700;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+
+  /* Tab 4: Diff Compare View */
+  .compare-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .cmp-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .cmp-lbl { font-size: 12px; color: var(--ink-muted); margin-bottom: 4px; }
+  .cmp-nums { display: flex; align-items: baseline; gap: 8px; font-weight: 700; font-size: 16px; }
+  .cmp-old { color: var(--accent-amber); text-decoration: line-through; font-size: 13.5px; opacity: 0.85; }
+  .cmp-new { color: var(--accent-emerald); }
+  .compare-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 1024px) {
+    .compare-split { grid-template-columns: 1fr; }
+  }
+  .cmp-col {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .cmp-col-head {
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 13.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .cmp-col-head.raw { background: var(--accent-amber-soft); color: var(--accent-amber); }
+  .cmp-col-head.imp { background: var(--accent-emerald-soft); color: var(--accent-emerald); }
+  .cmp-code-wrap {
+    max-height: 62vh;
+    overflow: auto;
+  }
+
+  /* IMAGE LIGHT-TABLE VIEWER */
+  .img-viewer-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .img-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 18px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .img-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .img-stage {
+    flex: 1;
+    min-height: 0;
+    background: #1C252E;
+    background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+    background-size: 20px 20px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    user-select: none;
+  }
+  .img-stage.light-bg {
+    background: #E8EDF2;
+    background-image: radial-gradient(rgba(22,34,46,0.08) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .img-stage:active { cursor: grabbing; }
+  .stage-img {
+    max-width: 92%;
+    max-height: 92%;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+    border-radius: 3px;
+    transition: transform 0.08s ease-out;
+    transform-origin: center center;
+    pointer-events: none;
+  }
+
+  /* Before / After Interactive Split Slider */
+  .ba-container {
+    position: relative;
+    max-width: 90%;
+    max-height: 90%;
+    display: inline-block;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    border-radius: 4px;
+    overflow: hidden;
+    background: #F7F3E8;
+  }
+  .ba-img-after {
+    display: block;
+    max-width: 72vw;
+    max-height: 66vh;
+    width: auto;
+    height: auto;
+  }
+  .ba-before-clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .ba-img-before {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    image-rendering: pixelated;
+  }
+  .ba-divider {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 3px;
+    background: #fff;
+    box-shadow: 0 0 10px rgba(0,0,0,0.6);
+    pointer-events: none;
+  }
+  .ba-handle {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--accent-indigo);
+    color: #fff;
+    border: 2px solid #fff;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+  }
+  .ba-label {
+    position: absolute;
+    top: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .ba-label.left { left: 12px; background: rgba(148, 86, 20, 0.92); color: #fff; }
+  .ba-label.right { right: 12px; background: rgba(23, 102, 78, 0.92); color: #fff; }
+  .ba-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+
+  .filmstrip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .film-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px 5px 5px;
+    border: 2px solid transparent;
+    background: var(--bg-subtle);
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+    max-width: 240px;
+  }
+  .film-item:hover { border-color: var(--border-strong); }
+  .film-item.active {
+    border-color: var(--accent-indigo);
+    background: var(--accent-indigo-soft);
+  }
+  .film-item img {
+    width: 48px; height: 38px;
+    object-fit: cover;
+    border-radius: 4px;
+  }
+  .film-name {
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Markdown Report Viewer */
+  .md-sheet {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 28px 34px;
+    max-width: 980px;
+    line-height: 1.7;
+    font-size: 14.5px;
+  }
+  .md-sheet h1 { font-size: 22px; margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .md-sheet h2 { font-size: 17px; margin-top: 24px; color: var(--accent-indigo); }
+  .md-sheet code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    background: var(--bg-subtle);
+    padding: 2px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .md-sheet table {
+    width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px;
+  }
+  .md-sheet th, .md-sheet td {
+    border: 1px solid var(--border); padding: 8px 10px; text-align: left;
+  }
+  .md-sheet th { background: var(--bg-subtle); }
+
+  .toast {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    background: var(--ink-primary);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 820px) {
+    .sidebar { width: 250px; }
+    .topbar { flex-wrap: wrap; }
+    .search-wrap { width: 100%; max-width: none; margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">G5</div>
+      <div>
+        <div class="brand-title">Public demo Archive Explorer</div>
+        <div class="brand-sub">GEDCOM 5.5.1 Inspector &amp; Media Light-Table</div>
+      </div>
+    </div>
+
+    <div class="folder-pills" role="tablist" aria-label="Folder filter">
+      <button class="pill-btn active" data-filter="all" onclick="setRootFilter('all')">Both Folders</button>
+      <button class="pill-btn" data-filter="كيفاش رديتهم" onclick="setRootFilter('كيفاش رديتهم')">
+        <span class="pill-dot dot-imp"></span>كيفاش رديتهم
+      </button>
+      <button class="pill-btn" data-filter="كيفاش كانو" onclick="setRootFilter('كيفاش كانو')">
+        <span class="pill-dot dot-raw"></span>كيفاش كانو
+      </button>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="searchInput" class="search-input" type="search" placeholder="Search files, names, places..." oninput="handleSearch(this.value)" />
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span id="treeSummary">Archive Tree</span>
+        <div class="sidebar-actions">
+          <button class="mini-btn" onclick="toggleAllDirs(true)">Expand</button>
+          <button class="mini-btn" onclick="toggleAllDirs(false)">Collapse</button>
+        </div>
+      </div>
+      <div id="treeContainer" class="tree-scroll"></div>
+    </aside>
+
+    <main class="main-pane">
+      <div id="breadcrumbBar" class="breadcrumb-bar"></div>
+      <div id="viewerHost" class="viewer-body"></div>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="archive_explorer_data.js"></script>
+<script>
+// ---------------------------------------------------------------------------
+// State & Indexing
+// ---------------------------------------------------------------------------
+const DATA = window.ARCHIVE_DATA || { roots: [] };
+const NODE_BY_PATH = new Map();
+const PARENT_BY_PATH = new Map();
+const ALL_FILES = [];
+const OPEN_DIRS = new Set();
+
+function indexTree(node, parentPath = null) {
+  NODE_BY_PATH.set(node.path, node);
+  if (parentPath) PARENT_BY_PATH.set(node.path, parentPath);
+  if (node.type === 'dir') {
+    if (!parentPath) OPEN_DIRS.add(node.path);
+    (node.children || []).forEach(ch => indexTree(ch, node.path));
+  } else {
+    ALL_FILES.push(node);
+  }
+}
+DATA.roots.forEach(r => indexTree(r, null));
+// Auto-open the first improved family folder for immediate richness
+if (DATA.roots[0] && DATA.roots[0].children) {
+  const firstFam = DATA.roots[0].children.find(c => c.type === 'dir');
+  if (firstFam) OPEN_DIRS.add(firstFam.path);
+}
+
+const STATE = {
+  rootFilter: 'all',
+  searchQuery: '',
+  selectedPath: null,
+  gedTab: 'structure', // 'structure' | 'syntax' | 'coords' | 'compare'
+  syntaxFilter: 'ALL',
+  syntaxQuery: '',
+  // Image viewer state
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  rotate: 0,
+  lightBg: false,
+  beforeAfter: false,
+  baSplit: 50,
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fmtBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+function encodePath(relPath) {
+  return relPath.split('/').map(encodeURIComponent).join('/');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function countFiles(node) {
+  if (node.type === 'file') return 1;
+  return (node.children || []).reduce((acc, c) => acc + countFiles(c), 0);
+}
+function findSiblingsByKind(fileNode, kind) {
+  const p = PARENT_BY_PATH.get(fileNode.path);
+  const parent = NODE_BY_PATH.get(p);
+  if (!parent || !parent.children) return [];
+  return parent.children.filter(c => c.type === 'file' && c.kind === kind);
+}
+function resolveObjePath(gedNode, fileName) {
+  const dirPath = PARENT_BY_PATH.get(gedNode.path);
+  const stem = gedNode.name.replace(/\.ged$/i, '');
+  const cand1 = `${dirPath}/${stem} Media/${fileName}`;
+  if (NODE_BY_PATH.has(cand1)) return cand1;
+  const cand2 = `${dirPath}/${fileName}`;
+  if (NODE_BY_PATH.has(cand2)) return cand2;
+  // fallback search inside same root
+  const match = ALL_FILES.find(f => f.root === gedNode.root && f.name === fileName);
+  return match ? match.path : null;
+}
+
+// ---------------------------------------------------------------------------
+// GEDCOM 5.5.1 Parser
+// ---------------------------------------------------------------------------
+const PARSE_CACHE = new Map();
+
+function parseGedcom(node) {
+  if (PARSE_CACHE.has(node.path)) return PARSE_CACHE.get(node.path);
+  const lines = (node.content || '').split(/\r?\n/);
+  const records = [];
+  const stack = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    if (!raw.trim()) continue;
+    const m = raw.match(/^(\d+)\s+(@[^@]+@\s+)?(\S+)(?:\s+(.*))?$/);
+    if (!m) continue;
+    const level = parseInt(m[1], 10);
+    const id = m[2] ? m[2].trim() : null;
+    const tag = m[3];
+    const val = m[4] !== undefined ? m[4] : '';
+    const item = { level, id, tag, val, lineNum: i + 1, children: [] };
+
+    if (level === 0) {
+      records.push(item);
+      stack.length = 0;
+      stack[0] = item;
+    } else {
+      const parent = stack[level - 1] || stack[stack.length - 1];
+      if (parent) parent.children.push(item);
+      stack[level] = item;
+      stack.length = level + 1;
+    }
+  }
+
+  function joinNote(rec) {
+    let txt = rec.val || '';
+    for (const ch of rec.children) {
+      if (ch.tag === 'CONT') txt += '\n' + (ch.val || '');
+      else if (ch.tag === 'CONC') txt += (ch.val || '');
+    }
+    return txt.trim();
+  }
+
+  function findChild(rec, tag) { return rec.children.find(c => c.tag === tag); }
+  function findChildren(rec, tag) { return rec.children.filter(c => c.tag === tag); }
+
+  const headRec = records.find(r => r.tag === 'HEAD');
+  const submRec = records.find(r => r.tag === 'SUBM');
+  const noteRecords = new Map();
+  records.filter(r => r.tag === 'NOTE' && r.id).forEach(r => noteRecords.set(r.id, joinNote(r)));
+
+  const head = {
+    source: headRec ? (findChild(headRec, 'SOUR')?.val || '') : '',
+    software: headRec ? (findChild(findChild(headRec, 'SOUR') || {children:[]}, 'NAME')?.val || '') : '',
+    version: headRec ? (findChild(findChild(headRec, 'SOUR') || {children:[]}, 'VERS')?.val || '') : '',
+    gedc: headRec ? (findChild(findChild(headRec, 'GEDC') || {children:[]}, 'VERS')?.val || '') : '',
+    char: headRec ? (findChild(headRec, 'CHAR')?.val || '') : '',
+    lang: headRec ? (findChild(headRec, 'LANG')?.val || '') : '',
+    date: headRec ? (findChild(headRec, 'DATE')?.val || '') : '',
+    file: headRec ? (findChild(headRec, 'FILE')?.val || '') : '',
+    subm: submRec ? (findChild(submRec, 'NAME')?.val || submRec.id) : '',
+    notes: headRec ? findChildren(headRec, 'NOTE').map(joinNote) : [],
+  };
+
+  const objes = new Map();
+  records.filter(r => r.tag === 'OBJE' && r.id).forEach(r => {
+    const fileCh = findChild(r, 'FILE');
+    const fname = fileCh ? fileCh.val : '';
+    const resolved = fname ? resolveObjePath(node, fname) : null;
+    objes.set(r.id, {
+      id: r.id,
+      file: fname,
+      resolvedPath: resolved,
+      titl: findChild(r, 'TITL')?.val || fname,
+      note: findChildren(r, 'NOTE').map(joinNote).join('\n'),
+    });
+  });
+
+  const labels = records.filter(r => r.tag === 'LABL').map(r => ({
+    id: r.id,
+    titl: findChild(r, 'TITL')?.val || '',
+    colr: findChild(r, 'COLR')?.val || '',
+  }));
+
+  const EVENT_TAGS = new Set(['BIRT','DEAT','BURI','EVEN','OCCU','RESI','RETI','EDUC','NATU','MARR','CHR']);
+  const coordsList = [];
+
+  const indis = [];
+  const indiMap = new Map();
+
+  for (const r of records.filter(x => x.tag === 'INDI')) {
+    const nameRec = findChild(r, 'NAME');
+    const rawName = nameRec ? nameRec.val.replace(/\//g, '').replace(/\s+/g, ' ').trim() : r.id;
+    const npfx = nameRec ? (findChild(nameRec, 'NPFX')?.val || '') : '';
+    const marnm = nameRec ? (findChild(nameRec, '_MARNM')?.val || '') : '';
+    const sex = findChild(r, 'SEX')?.val || 'U';
+    const events = [];
+    for (const ch of r.children) {
+      if (!EVENT_TAGS.has(ch.tag)) continue;
+      const evType = findChild(ch, 'TYPE')?.val || '';
+      const evDate = findChild(ch, 'DATE')?.val || '';
+      const evAddr = findChild(ch, 'ADDR')?.val || '';
+      const evPlac = findChild(ch, 'PLAC')?.val || '';
+      const evGeo = findChild(ch, '_GEO')?.val || '';
+      const mapCh = findChild(ch, 'MAP');
+      const lati = mapCh ? (findChild(mapCh, 'LATI')?.val || '') : '';
+      const longi = mapCh ? (findChild(mapCh, 'LONG')?.val || '') : '';
+      const corCh = findChild(ch, '_COR');
+      let dms = '';
+      if (corCh) {
+        const lad = findChild(corCh, '_LAD')?.val, lam = findChild(corCh, '_LAM')?.val, las = findChild(corCh, '_LAS')?.val;
+        const lod = findChild(corCh, '_LOD')?.val, lom = findChild(corCh, '_LOM')?.val, los = findChild(corCh, '_LOS')?.val;
+        if (lad !== undefined && lod !== undefined) {
+          dms = `${lad}°${lam}'${Math.round(parseFloat(las||0))}" / ${lod}°${lom}'${Math.round(parseFloat(los||0))}"`;
+        }
+      }
+      const evNotes = findChildren(ch, 'NOTE').map(joinNote);
+      const evObj = { tag: ch.tag, val: ch.val, type: evType, date: evDate, addr: evAddr, plac: evPlac, geo: evGeo, lati, longi, dms, notes: evNotes };
+      events.push(evObj);
+      if (lati && longi) {
+        coordsList.push({
+          indiId: r.id,
+          indiName: (npfx ? npfx + ' ' : '') + rawName,
+          eventTag: ch.tag + (evType ? ` (${evType})` : ''),
+          plac: evPlac,
+          addr: evAddr,
+          geo: evGeo,
+          lati, longi, dms,
+        });
+      }
+    }
+    const notes = findChildren(r, 'NOTE').map(n => {
+      if (n.val && n.val.startsWith('@') && noteRecords.has(n.val.trim())) {
+        return noteRecords.get(n.val.trim());
+      }
+      return joinNote(n);
+    }).filter(Boolean);
+    const objeIds = findChildren(r, 'OBJE').map(o => o.val.trim());
+    const fams = findChildren(r, 'FAMS').map(f => f.val.trim());
+    const famc = findChildren(r, 'FAMC').map(f => f.val.trim());
+
+    const obj = {
+      id: r.id,
+      displayName: (npfx ? npfx + ' ' : '') + rawName,
+      rawName, npfx, marnm, sex, events, notes, objeIds, fams, famc,
+    };
+    indis.push(obj);
+    indiMap.set(r.id, obj);
+  }
+
+  const fams = records.filter(r => r.tag === 'FAM').map(r => ({
+    id: r.id,
+    husb: findChild(r, 'HUSB')?.val.trim() || null,
+    wife: findChild(r, 'WIFE')?.val.trim() || null,
+    chil: findChildren(r, 'CHIL').map(c => c.val.trim()),
+    notes: findChildren(r, 'NOTE').map(joinNote),
+  }));
+
+  const parsed = { records, head, indis, indiMap, fams, objes, labels, coordsList, lines };
+  PARSE_CACHE.set(node.path, parsed);
+  return parsed;
+}
+
+function gedLatLonToDec(lati, longi) {
+  const lat = (lati.startsWith('S') ? -1 : 1) * parseFloat(lati.replace(/^[NS]/, ''));
+  const lon = (longi.startsWith('W') ? -1 : 1) * parseFloat(longi.replace(/^[EW]/, ''));
+  return { lat, lon };
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar File Tree Rendering
+// ---------------------------------------------------------------------------
+function matchesSearch(node, q) {
+  if (!q) return true;
+  const lq = q.toLowerCase();
+  if (node.name.toLowerCase().includes(lq)) return true;
+  if (node.type === 'file' && node.content && node.content.toLowerCase().includes(lq)) return true;
+  if (node.type === 'dir') return (node.children || []).some(c => matchesSearch(c, q));
+  return false;
+}
+
+function getBadge(node) {
+  if (node.kind === 'gedcom') return ['GED', 'kb-ged'];
+  if (node.kind === 'image') {
+    if (node.subtype === 'map') return ['MAP', 'kb-map'];
+    if (node.subtype === 'region') return ['PHOTO', 'kb-photo'];
+    if (node.subtype === 'restored_scan') return ['HD SCAN', 'kb-scan'];
+    return ['RAW', 'kb-raw'];
+  }
+  if (node.kind === 'markdown') return ['DOC', 'kb-md'];
+  return ['', ''];
+}
+
+function getIcon(node, isOpen) {
+  if (node.type === 'dir') return isOpen ? '📂' : '📁';
+  if (node.kind === 'gedcom') return '🧬';
+  if (node.kind === 'image') {
+    if (node.subtype === 'map') return '🗺️';
+    if (node.subtype === 'region') return '🏛️';
+    return '🖼️';
+  }
+  if (node.kind === 'markdown') return '📑';
+  return '📄';
+}
+
+function renderTreeNodes(children, depth = 0) {
+  const q = STATE.searchQuery.trim();
+  let html = '';
+  for (const ch of children) {
+    if (q && !matchesSearch(ch, q)) continue;
+    const isSel = STATE.selectedPath === ch.path;
+    const isOpen = q ? true : OPEN_DIRS.has(ch.path);
+    const pad = 8 + depth * 14;
+    if (ch.type === 'dir') {
+      html += `
+        <div class="tree-row ${isSel ? 'selected' : ''}" style="padding-left:${pad}px" onclick="onDirClick('${esc(ch.path)}', event)">
+          <span class="chev" onclick="toggleDirOnly('${esc(ch.path)}', event)">${isOpen ? '▾' : '▸'}</span>
+          <span class="row-icon">${getIcon(ch, isOpen)}</span>
+          <span class="row-label" title="${esc(ch.name)}">${esc(ch.name)}</span>
+          <span class="row-meta" style="font-size:11px;color:var(--ink-muted)">${countFiles(ch)}</span>
+        </div>
+      `;
+      if (isOpen && ch.children) {
+        html += renderTreeNodes(ch.children, depth + 1);
+      }
+    } else {
+      const [bt, bc] = getBadge(ch);
+      html += `
+        <div class="tree-row ${isSel ? 'selected' : ''}" style="padding-left:${pad + 14}px" onclick="selectPath('${esc(ch.path)}')">
+          <span class="row-icon">${getIcon(ch, false)}</span>
+          <span class="row-label" title="${esc(ch.name)}">${esc(ch.name)}</span>
+          ${bt ? `<span class="kind-badge ${bc}">${bt}</span>` : ''}
+        </div>
+      `;
+    }
+  }
+  return html;
+}
+
+function renderSidebar() {
+  const container = document.getElementById('treeContainer');
+  const q = STATE.searchQuery.trim();
+  let html = '';
+  let visibleRoots = DATA.roots.filter(r => STATE.rootFilter === 'all' || r.name === STATE.rootFilter);
+
+  for (const root of visibleRoots) {
+    if (q && !matchesSearch(root, q)) continue;
+    const isImp = root.name === 'كيفاش رديتهم';
+    const isOpen = q ? true : OPEN_DIRS.has(root.path);
+    const total = countFiles(root);
+    html += `
+      <div class="tree-root-card ${isOpen ? 'open' : ''}">
+        <div class="tree-root-head ${isImp ? 'root-imp' : 'root-raw'}" onclick="onRootClick('${esc(root.path)}')">
+          <span class="chev">${isOpen ? '▾' : '▸'}</span>
+          <span class="root-tag ${isImp ? 'imp' : 'raw'}">${isImp ? 'Improved' : 'Original'} · ${total}</span>
+          <span class="root-name">${esc(root.name)}</span>
+        </div>
+        ${isOpen ? `<div class="tree-children">${renderTreeNodes(root.children || [], 0)}</div>` : ''}
+      </div>
+    `;
+  }
+  container.innerHTML = html || '<div style="padding:18px;color:var(--ink-muted);font-size:13px;">No matching files found.</div>';
+  document.getElementById('treeSummary').textContent = `${ALL_FILES.length} files in 2 folders`;
+}
+
+function toggleDirOnly(path, ev) {
+  ev.stopPropagation();
+  if (OPEN_DIRS.has(path)) OPEN_DIRS.delete(path);
+  else OPEN_DIRS.add(path);
+  renderSidebar();
+}
+function onDirClick(path) {
+  if (OPEN_DIRS.has(path)) {
+    if (STATE.selectedPath === path) OPEN_DIRS.delete(path);
+  } else {
+    OPEN_DIRS.add(path);
+  }
+  selectPath(path);
+}
+function onRootClick(path) {
+  if (OPEN_DIRS.has(path) && STATE.selectedPath === path) OPEN_DIRS.delete(path);
+  else OPEN_DIRS.add(path);
+  selectPath(path);
+}
+function toggleAllDirs(expand) {
+  NODE_BY_PATH.forEach(n => {
+    if (n.type === 'dir') {
+      if (expand) OPEN_DIRS.add(n.path);
+      else if (PARENT_BY_PATH.has(n.path)) OPEN_DIRS.delete(n.path);
+    }
+  });
+  renderSidebar();
+}
+function setRootFilter(f) {
+  STATE.rootFilter = f;
+  document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+  if (f !== 'all' && NODE_BY_PATH.has(f)) {
+    OPEN_DIRS.add(f);
+    selectPath(f);
+  } else {
+    renderSidebar();
+  }
+}
+function handleSearch(val) {
+  STATE.searchQuery = val;
+  renderSidebar();
+}
+
+// ---------------------------------------------------------------------------
+// Selection & Breadcrumb
+// ---------------------------------------------------------------------------
+function selectPath(path, opts = {}) {
+  const node = NODE_BY_PATH.get(path);
+  if (!node) return;
+  STATE.selectedPath = path;
+  // Ensure ancestor folders are expanded
+  let cur = PARENT_BY_PATH.get(path);
+  while (cur) { OPEN_DIRS.add(cur); cur = PARENT_BY_PATH.get(cur); }
+
+  if (node.kind === 'image') {
+    STATE.zoom = 1; STATE.panX = 0; STATE.panY = 0; STATE.rotate = 0;
+    STATE.beforeAfter = Boolean(opts.beforeAfter && (node.rawCounterpart || node.improvedCounterpart));
+    STATE.baSplit = 50;
+  }
+  if (node.kind === 'gedcom' && opts.gedTab) {
+    STATE.gedTab = opts.gedTab;
+  }
+  renderSidebar();
+  renderBreadcrumb(node);
+  renderMain(node);
+}
+
+function renderBreadcrumb(node) {
+  const bar = document.getElementById('breadcrumbBar');
+  const parts = node ? node.path.split('/') : [];
+  let accum = '';
+  let crumbHtml = `<button class="crumb-btn" onclick="showWorkspaceHome()">Public demo</button>`;
+  parts.forEach((p, idx) => {
+    accum = accum ? `${accum}/${p}` : p;
+    const isLast = idx === parts.length - 1;
+    crumbHtml += `<span>/</span>`;
+    if (isLast) crumbHtml += `<span class="crumb-current" style="unicode-bidi:plaintext">${esc(p)}</span>`;
+    else crumbHtml += `<button class="crumb-btn" onclick="selectPath('${esc(accum)}')">${esc(p)}</button>`;
+  });
+
+  let actionsHtml = '';
+  if (node && node.kind === 'gedcom') {
+    if (node.counterpart) {
+      const targetRoot = node.root === 'كيفاش رديتهم' ? 'كيفاش كانو (Raw)' : 'كيفاش رديتهم (Improved)';
+      actionsHtml += `<button class="action-btn" onclick="selectPath('${esc(node.counterpart)}')">Switch to ${esc(targetRoot)}</button>`;
+      actionsHtml += `<button class="action-btn primary" onclick="switchGedTab('compare')">Compare Raw vs Improved</button>`;
+    }
+    actionsHtml += `<button class="action-btn" onclick="copyGedcom('${esc(node.path)}')">Copy GEDCOM</button>`;
+  } else if (node && node.kind === 'image') {
+    const parentDir = PARENT_BY_PATH.get(node.path);
+    const grandDir = parentDir ? PARENT_BY_PATH.get(parentDir) : null;
+    if (grandDir) {
+      const famNode = NODE_BY_PATH.get(grandDir);
+      const gedChild = famNode?.children?.find(c => c.kind === 'gedcom');
+      if (gedChild) {
+        actionsHtml += `<button class="action-btn" onclick="selectPath('${esc(gedChild.path)}')">Open Family GEDCOM</button>`;
+      }
+    }
+    if (node.rawCounterpart || node.improvedCounterpart) {
+      actionsHtml += `<button class="action-btn ${STATE.beforeAfter ? 'primary' : ''}" onclick="toggleBeforeAfter()">${STATE.beforeAfter ? 'Exit Split Compare' : 'Before / After Slider'}</button>`;
+    }
+  }
+
+  bar.innerHTML = `<div class="crumbs">${crumbHtml}</div><div class="bar-actions">${actionsHtml}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Main View Dispatcher
+// ---------------------------------------------------------------------------
+function renderMain(node) {
+  const host = document.getElementById('viewerHost');
+  if (!node) {
+    host.className = 'viewer-body';
+    renderWorkspaceHome(host);
+    return;
+  }
+  if (node.type === 'dir') {
+    host.className = 'viewer-body';
+    renderDirectoryView(host, node);
+  } else if (node.kind === 'gedcom') {
+    host.className = 'viewer-body no-pad';
+    renderGedcomView(host, node);
+  } else if (node.kind === 'image') {
+    host.className = 'viewer-body no-pad';
+    renderImageView(host, node);
+  } else if (node.kind === 'markdown') {
+    host.className = 'viewer-body';
+    renderMarkdownView(host, node);
+  } else {
+    host.className = 'viewer-body';
+    host.innerHTML = `<div class="hero-banner"><div><h1>${esc(node.name)}</h1><p>File size: ${fmtBytes(node.size)}</p></div></div>`;
+  }
+}
+
+function showWorkspaceHome() {
+  STATE.selectedPath = null;
+  renderSidebar();
+  renderBreadcrumb(null);
+  renderMain(null);
+}
+
+// ---------------------------------------------------------------------------
+// Workspace Home (Comparing Both Folders)
+// ---------------------------------------------------------------------------
+function renderWorkspaceHome(host) {
+  const impFiles = ALL_FILES.filter(f => f.root === 'كيفاش رديتهم');
+  const rawFiles = ALL_FILES.filter(f => f.root === 'كيفاش كانو');
+  const impGeds = impFiles.filter(f => f.kind === 'gedcom');
+  const impMaps = impFiles.filter(f => f.subtype === 'map');
+  const impScans = impFiles.filter(f => f.subtype === 'restored_scan');
+  const impPhotos = impFiles.filter(f => f.subtype === 'region');
+
+  let pairsHtml = '';
+  for (const ged of impGeds) {
+    const parsed = parseGedcom(ged);
+    const famDir = PARENT_BY_PATH.get(ged.path);
+    const mediaDir = NODE_BY_PATH.get(`${famDir}/${ged.name.replace(/\.ged$/i,'')} Media`);
+    const imgs = mediaDir ? (mediaDir.children || []).filter(c => c.kind === 'image') : [];
+    const mapImg = imgs.find(i => i.subtype === 'map') || imgs[0];
+    pairsHtml += `
+      <div class="item-card" onclick="selectPath('${esc(ged.path)}')">
+        <div class="item-thumb">
+          ${mapImg ? `<img src="${encodePath(mapImg.path)}" alt="${esc(ged.name)}" loading="lazy" />` : `<div class="ged-thumb">🧬</div>`}
+        </div>
+        <div class="item-body">
+          <div class="item-title" title="${esc(ged.name)}">${esc(ged.name.replace(/\.ged$/i,''))}</div>
+          <div class="item-sub">
+            <span>${parsed.indis.length} INDI · ${parsed.fams.length} FAM · ${parsed.coordsList.length} GPS</span>
+            <span class="kind-badge kb-ged">${imgs.length} media</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  host.innerHTML = `
+    <div class="hero-banner">
+      <div>
+        <h1>Public demo — كيفاش كانو ← كيفاش رديتهم</h1>
+        <p>Fictional demonstration: no personal or historical archive data is included. Browse both folders side by side. Select any GEDCOM file to inspect its parsed family structure, highlighted GEDCOM 5.5.1 syntax, verified coordinates, and raw-vs-improved diff—or open any image in the interactive light-table with Before/After scan comparison.</p>
+      </div>
+      <div class="stat-strip">
+        <div class="stat-box"><div class="stat-val em">${impGeds.length}</div><div class="stat-lbl">Transformed GEDCOMs</div></div>
+        <div class="stat-box"><div class="stat-val">${impMaps.length}</div><div class="stat-lbl">Cartographic Maps</div></div>
+        <div class="stat-box"><div class="stat-val em">${impScans.length}</div><div class="stat-lbl">Restored HD Scans</div></div>
+        <div class="stat-box"><div class="stat-val am">${rawFiles.length}</div><div class="stat-lbl">Original Raw Files</div></div>
+      </div>
+    </div>
+
+    <div class="section-heading">Two Root Archive Folders</div>
+    <div class="folder-grid" style="margin-bottom:24px;">
+      <div class="item-card" onclick="selectPath('كيفاش رديتهم')">
+        <div class="item-thumb ged-thumb" style="background:linear-gradient(135deg,#17664E,#1B4B78)">
+          <div style="font-size:32px">📂</div>
+          <div style="font-size:18px;font-weight:700">كيفاش رديتهم</div>
+          <div style="font-size:12px;opacity:.9">Improved GEDCOM 5.5.1 + HD Scans + Maps + Photos</div>
+        </div>
+        <div class="item-body">
+          <div class="item-title">Improved Archive (${impFiles.length} files)</div>
+          <div class="item-sub"><span>${impGeds.length} GEDCOM · ${impMaps.length} Maps · ${impScans.length} Scans · ${impPhotos.length} Photos</span><span class="kind-badge kb-scan">Improved</span></div>
+        </div>
+      </div>
+      <div class="item-card" onclick="selectPath('كيفاش كانو')">
+        <div class="item-thumb ged-thumb raw">
+          <div style="font-size:32px">📁</div>
+          <div style="font-size:18px;font-weight:700">كيفاش كانو</div>
+          <div style="font-size:12px;opacity:.9">Synthetic GEDCOM examples</div>
+        </div>
+        <div class="item-body">
+          <div class="item-title">Original Raw Batch (${rawFiles.length} files)</div>
+          <div class="item-sub"><span>10 Raw GEDCOM · 8 Low-Res Microfilm Scans</span><span class="kind-badge kb-raw">Original</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-heading">All 10 Families — Quick GEDCOM &amp; Map Launch</div>
+    <div class="folder-grid">${pairsHtml}</div>
+  `;
+}
+
+// ---------------------------------------------------------------------------
+// Directory Gallery View
+// ---------------------------------------------------------------------------
+function renderDirectoryView(host, dirNode) {
+  const children = dirNode.children || [];
+  const geds = children.filter(c => c.kind === 'gedcom');
+  const imgs = children.filter(c => c.kind === 'image');
+  const dirs = children.filter(c => c.type === 'dir');
+  const docs = children.filter(c => c.kind === 'markdown');
+
+  // If this is a family folder containing a Media subfolder, surface its images directly too!
+  let nestedImgs = [];
+  for (const d of dirs) {
+    if (d.name.endsWith('Media')) {
+      nestedImgs = nestedImgs.concat((d.children || []).filter(c => c.kind === 'image'));
+    }
+  }
+  const allShownImgs = imgs.length ? imgs : nestedImgs;
+
+  let html = `
+    <div class="hero-banner">
+      <div>
+        <h1 style="unicode-bidi:plaintext">${esc(dirNode.name)}</h1>
+        <p>${countFiles(dirNode)} files inside this folder (${dirs.length} subfolders, ${geds.length} GEDCOM files, ${allShownImgs.length} previewable images).</p>
+      </div>
+    </div>
+  `;
+
+  if (geds.length) {
+    html += `<div class="section-heading">GEDCOM Family Records</div><div class="folder-grid">`;
+    for (const g of geds) {
+      const p = parseGedcom(g);
+      const isRaw = g.root === 'كيفاش كانو';
+      html += `
+        <div class="item-card" onclick="selectPath('${esc(g.path)}')">
+          <div class="item-thumb ged-thumb ${isRaw ? 'raw' : ''}">
+            <div style="font-size:28px">🧬</div>
+            <div style="font-size:15px;font-weight:700;direction:rtl">${esc(g.name)}</div>
+            <div style="font-size:12px;opacity:.9">${p.indis.length} Individuals · ${p.fams.length} Families · ${p.coordsList.length} Coordinates</div>
+          </div>
+          <div class="item-body">
+            <div class="item-title">${esc(g.name)}</div>
+            <div class="item-sub">
+              <span>${fmtBytes(g.size)} · ${g.totalLines.toLocaleString()} lines</span>
+              <span class="kind-badge ${isRaw ? 'kb-raw' : 'kb-ged'}">${isRaw ? 'Raw Brut' : 'GEDCOM 5.5.1'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  if (allShownImgs.length) {
+    html += `<div class="section-heading">Image Previews (${allShownImgs.length})</div><div class="folder-grid">`;
+    for (const im of allShownImgs) {
+      const [bt, bc] = getBadge(im);
+      html += `
+        <div class="item-card" onclick="selectPath('${esc(im.path)}')">
+          <div class="item-thumb">
+            <img src="${encodePath(im.path)}" alt="${esc(im.name)}" loading="lazy" />
+          </div>
+          <div class="item-body">
+            <div class="item-title" title="${esc(im.name)}">${esc(im.name)}</div>
+            <div class="item-sub">
+              <span>${im.width}×${im.height} px · ${fmtBytes(im.size)}</span>
+              <span class="kind-badge ${bc}">${bt}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  if (dirs.length) {
+    html += `<div class="section-heading">Subfolders (${dirs.length})</div><div class="folder-grid">`;
+    for (const d of dirs) {
+      html += `
+        <div class="item-card" onclick="selectPath('${esc(d.path)}')">
+          <div class="item-thumb dir-thumb" style="height:110px">
+            <div style="font-size:30px">📁</div>
+            <div style="font-size:13px;font-weight:700;padding:0 10px;text-align:center;unicode-bidi:plaintext">${esc(d.name)}</div>
+          </div>
+          <div class="item-body">
+            <div class="item-title">${esc(d.name)}</div>
+            <div class="item-sub"><span>${countFiles(d)} files</span><span class="kind-badge kb-md">Folder</span></div>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  if (docs.length) {
+    html += `<div class="section-heading">Documentation</div><div class="folder-grid">`;
+    for (const doc of docs) {
+      html += `
+        <div class="item-card" onclick="selectPath('${esc(doc.path)}')">
+          <div class="item-body">
+            <div class="item-title">📑 ${esc(doc.name)}</div>
+            <div class="item-sub"><span>${fmtBytes(doc.size)}</span><span class="kind-badge kb-md">Report</span></div>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  host.innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------
+// GEDCOM VIEWER (Structure + Syntax + Coordinates/Media + Compare)
+// ---------------------------------------------------------------------------
+function switchGedTab(tab) {
+  STATE.gedTab = tab;
+  const node = NODE_BY_PATH.get(STATE.selectedPath);
+  if (node && node.kind === 'gedcom') renderGedcomView(document.getElementById('viewerHost'), node);
+}
+
+function renderGedcomView(host, node) {
+  const parsed = parseGedcom(node);
+  const hasCounterpart = Boolean(node.counterpart);
+  if (STATE.gedTab === 'compare' && !hasCounterpart) STATE.gedTab = 'structure';
+
+  host.innerHTML = `
+    <div class="ged-tabs-bar">
+      <div class="ged-tabs">
+        <button class="ged-tab ${STATE.gedTab === 'structure' ? 'active' : ''}" onclick="switchGedTab('structure')">
+          Structure &amp; Family Tree <span class="tab-pill">${parsed.indis.length} INDI · ${parsed.fams.length} FAM</span>
+        </button>
+        <button class="ged-tab ${STATE.gedTab === 'syntax' ? 'active' : ''}" onclick="switchGedTab('syntax')">
+          GEDCOM Syntax <span class="tab-pill">${node.cleanLines} lines</span>
+        </button>
+        <button class="ged-tab ${STATE.gedTab === 'coords' ? 'active' : ''}" onclick="switchGedTab('coords')">
+          Coordinates &amp; Media <span class="tab-pill">${parsed.coordsList.length} GPS · ${parsed.objes.size} OBJE</span>
+        </button>
+        ${hasCounterpart ? `
+        <button class="ged-tab ${STATE.gedTab === 'compare' ? 'active' : ''}" onclick="switchGedTab('compare')">
+          Compare Raw vs Improved
+        </button>` : ''}
+      </div>
+    </div>
+    <div id="gedTabContent" class="ged-content"></div>
+  `;
+
+  const body = document.getElementById('gedTabContent');
+  if (STATE.gedTab === 'structure') renderGedStructure(body, node, parsed);
+  else if (STATE.gedTab === 'syntax') renderGedSyntax(body, node, parsed);
+  else if (STATE.gedTab === 'coords') renderGedCoordsMedia(body, node, parsed);
+  else if (STATE.gedTab === 'compare') renderGedCompare(body, node, parsed);
+}
+
+function renderGedStructure(body, node, parsed) {
+  const isRaw = node.root === 'كيفاش كانو';
+  const h = parsed.head;
+
+  const headNotesHtml = h.notes.map(n => {
+    const isWarn = n.includes('تنبيه منهجي') || n.includes('Avertissement');
+    return `<div class="head-note-box ${isWarn ? 'warn-box' : ''}">${esc(n)}</div>`;
+  }).join('');
+
+  // Left outline rail
+  const outlineIndis = parsed.indis.map(ind => `
+    <div class="outline-item" onclick="jumpToIndi('${esc(ind.id)}')">
+      <span class="id-tag">${esc(ind.id)}</span>
+      <span class="sex-dot sex-${ind.sex.toLowerCase()}"></span>
+      <span class="row-label" style="direction:rtl;text-align:right">${esc(ind.displayName)}</span>
+    </div>
+  `).join('');
+
+  const outlineFams = parsed.fams.map(f => `
+    <div class="outline-item" onclick="jumpToFam('${esc(f.id)}')">
+      <span class="id-tag fam">${esc(f.id)}</span>
+      <span class="row-label">${(f.husb ? 1 : 0) + (f.wife ? 1 : 0)} parent(s), ${f.chil.length} child(ren)</span>
+    </div>
+  `).join('');
+
+  const outlineObjes = Array.from(parsed.objes.values()).map(o => `
+    <div class="outline-item" onclick="${o.resolvedPath ? `selectPath('${esc(o.resolvedPath)}')` : ''}">
+      <span class="id-tag obj">${esc(o.id)}</span>
+      <span class="row-label" title="${esc(o.titl)}">${esc(o.file || o.titl)}</span>
+    </div>
+  `).join('');
+
+  // Family Group Cards
+  const famCardsHtml = parsed.fams.map(f => {
+    const mkPill = (id, role) => {
+      const person = parsed.indiMap.get(id);
+      if (!person) return `<span class="person-pill">${esc(id)}</span>`;
+      return `<button class="person-pill" onclick="jumpToIndi('${esc(id)}')"><span class="sex-dot sex-${person.sex.toLowerCase()}"></span>${esc(person.displayName)} <span style="opacity:.6;font-size:10.5px">${role}</span></button>`;
+    };
+    return `
+      <div class="fam-card" id="fam-${esc(f.id)}">
+        <div class="fam-card-head">
+          <span class="id-tag fam">${esc(f.id)} FAM</span>
+          <span style="font-size:12px;color:var(--ink-muted)">${f.chil.length} children</span>
+        </div>
+        <div class="fam-parents">
+          ${f.husb ? mkPill(f.husb, 'HUSB') : ''}
+          ${f.wife ? mkPill(f.wife, 'WIFE') : ''}
+        </div>
+        ${f.chil.length ? `<div class="fam-children">${f.chil.map(c => mkPill(c, 'CHIL')).join('')}</div>` : ''}
+        ${f.notes.length ? `<div class="fam-note">${esc(f.notes.join(' — '))}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  // Individual Dossiers
+  const indiCardsHtml = parsed.indis.map(ind => {
+    const evsHtml = ind.events.map(ev => {
+      const badgeCls = ev.tag.toLowerCase();
+      let coordHtml = '';
+      if (ev.lati && ev.longi) {
+        const { lat, lon } = gedLatLonToDec(ev.lati, ev.longi);
+        coordHtml = `<a class="coord-pill" href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}" target="_blank" rel="noopener">📍 ${lat.toFixed(4)}°, ${lon.toFixed(4)}°${ev.geo ? ` · GeoNames ${esc(ev.geo)}` : ''}</a>`;
+      }
+      return `
+        <div class="event-row">
+          <div class="event-top">
+            <span class="ev-badge ${badgeCls}">${esc(ev.tag)}${ev.type ? ` · ${esc(ev.type)}` : ''}</span>
+            ${ev.date ? `<span class="ev-date">${esc(ev.date)}</span>` : ''}
+            ${ev.val ? `<span class="ev-val">${esc(ev.val)}</span>` : ''}
+            ${coordHtml}
+          </div>
+          ${ev.addr ? `<div class="ev-detail"><strong>العنوان:</strong> ${esc(ev.addr)}</div>` : ''}
+          ${ev.plac ? `<div class="ev-detail"><strong>المكان:</strong> ${esc(ev.plac)}</div>` : ''}
+          ${ev.notes.map(n => `<div class="ev-detail">${esc(n)}</div>`).join('')}
+        </div>
+      `;
+    }).join('');
+
+    const notesHtml = ind.notes.map(n => {
+      const isSrc = n.startsWith('المصدر') || n.startsWith('Source');
+      return `<div class="indi-note-item ${isSrc ? 'source-note' : ''}">${esc(n)}</div>`;
+    }).join('');
+
+    const mediaHtml = ind.objeIds.map(oid => {
+      const o = parsed.objes.get(oid);
+      if (!o || !o.resolvedPath) return '';
+      return `
+        <div class="mini-media-card" onclick="selectPath('${esc(o.resolvedPath)}')">
+          <img src="${encodePath(o.resolvedPath)}" alt="${esc(o.titl)}" loading="lazy" />
+          <div style="min-width:0">
+            <div class="mini-media-title">${esc(o.file)}</div>
+            <div style="font-size:11px;color:var(--ink-muted)">${esc(oid)} · Click to preview</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const linksHtml = [
+      ...ind.fams.map(f => `<button class="mini-btn" onclick="jumpToFam('${esc(f)}')">FAMS ${esc(f)}</button>`),
+      ...ind.famc.map(f => `<button class="mini-btn" onclick="jumpToFam('${esc(f)}')">FAMC ${esc(f)}</button>`),
+    ].join('');
+
+    return `
+      <article class="indi-card" id="indi-${esc(ind.id)}">
+        <div class="indi-head">
+          <div class="indi-name-block">
+            <span class="id-tag">${esc(ind.id)}</span>
+            <span class="sex-dot sex-${ind.sex.toLowerCase()}" title="SEX ${esc(ind.sex)}"></span>
+            <span class="indi-name">${esc(ind.displayName)}</span>
+            ${ind.marnm ? `<span class="indi-subtag">اسم الزوجية: ${esc(ind.marnm)}</span>` : ''}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${linksHtml}</div>
+        </div>
+        ${evsHtml ? `<div class="events-list">${evsHtml}</div>` : ''}
+        ${mediaHtml ? `<div class="indi-media-strip">${mediaHtml}</div>` : ''}
+        ${notesHtml ? `<div class="indi-notes">${notesHtml}</div>` : ''}
+      </article>
+    `;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="head-panel ${isRaw ? 'raw-mode' : ''}">
+      <div class="head-top">
+        <div>
+          <h2 class="head-title">${esc(node.name)}</h2>
+          <div class="head-meta-row">
+            <span class="meta-chip ${isRaw ? 'warn' : 'good'}">${isRaw ? 'كيفاش كانو (Original Raw)' : 'كيفاش رديتهم (Improved 5.5.1)'}</span>
+            <span class="meta-chip">${esc(h.software || h.source)} ${esc(h.version)}</span>
+            <span class="meta-chip">GEDCOM ${esc(h.gedc || '5.5.1')} · ${esc(h.char || 'UTF-8')}</span>
+            ${h.lang ? `<span class="meta-chip">LANG ${esc(h.lang)}</span>` : ''}
+            ${h.date ? `<span class="meta-chip">DATE ${esc(h.date)}</span>` : ''}
+            ${node.boilerplateLines > 0 ? `<span class="meta-chip warn">${node.boilerplateLines.toLocaleString()} boilerplate _STF/_STE lines stripped</span>` : `<span class="meta-chip good">0 boilerplate lines</span>`}
+          </div>
+        </div>
+      </div>
+      ${h.subm ? `<div style="font-size:13px;color:var(--ink-secondary);direction:rtl;text-align:right;margin-bottom:6px"><strong>المُرسل (SUBM):</strong> ${esc(h.subm)}</div>` : ''}
+      ${headNotesHtml ? `<div class="head-notes">${headNotesHtml}</div>` : ''}
+    </div>
+
+    <div class="ged-structure-layout">
+      <nav class="outline-rail">
+        <div class="outline-group-title"><span>INDIVIDUALS (INDI)</span><span>${parsed.indis.length}</span></div>
+        ${outlineIndis}
+        <div class="outline-group-title"><span>FAMILIES (FAM)</span><span>${parsed.fams.length}</span></div>
+        ${outlineFams}
+        ${parsed.objes.size ? `<div class="outline-group-title"><span>LINKED MEDIA (OBJE)</span><span>${parsed.objes.size}</span></div>${outlineObjes}` : ''}
+      </nav>
+
+      <div>
+        <div class="section-heading" style="margin-top:0">Family Structure (${parsed.fams.length} FAM Records)</div>
+        <div class="fam-grid">${famCardsHtml}</div>
+        <div class="section-heading">Individual Records (${parsed.indis.length} INDI Records)</div>
+        <div class="indi-list">${indiCardsHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
+function jumpToIndi(id) {
+  const el = document.getElementById('indi-' + id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1200);
+}
+function jumpToFam(id) {
+  const el = document.getElementById('fam-' + id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.style.outline = '3px solid var(--accent-emerald)';
+  setTimeout(() => el.style.outline = '', 1200);
+}
+
+// Syntax Highlighted GEDCOM Line Formatter
+function highlightGedLines(lines, filterType = 'ALL', query = '') {
+  const lq = query.trim().toLowerCase();
+  let curRecType = 'HEAD';
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    if (!raw.trim()) continue;
+    const m = raw.match(/^(\d+)\s+(@[^@]+@\s+)?(\S+)(?:\s+(.*))?$/);
+    if (!m) continue;
+    const lvl = parseInt(m[1], 10);
+    const id = m[2] ? m[2].trim() : '';
+    const tag = m[3];
+    const val = m[4] || '';
+    if (lvl === 0) curRecType = tag;
+    if (filterType !== 'ALL' && curRecType !== filterType) continue;
+    if (lq && !raw.toLowerCase().includes(lq)) continue;
+
+    const indent = '&nbsp;'.repeat(lvl * 3);
+    const lvlSpan = `<span class="${lvl === 0 ? 'tk-lvl0' : 'tk-lvl'}">${lvl}</span>`;
+    const idSpan = id ? ` <span class="tk-id" id="syn-${esc(id)}" onclick="scrollSyntaxId('${esc(id)}')">${esc(id)}</span>` : '';
+    const tagSpan = ` <span class="${lvl === 0 ? 'tk-tag0' : 'tk-tag'}">${esc(tag)}</span>`;
+
+    let valSpan = '';
+    if (val) {
+      if (val.startsWith('@') && val.endsWith('@')) {
+        valSpan = ` <span class="tk-id" onclick="scrollSyntaxId('${esc(val)}')">${esc(val)}</span>`;
+      } else if (tag === 'DATE') {
+        valSpan = ` <span class="tk-date">${esc(val)}</span>`;
+      } else if (tag === 'LATI' || tag === 'LONG' || tag === '_GEO') {
+        valSpan = ` <span class="tk-coord">${esc(val)}</span>`;
+      } else {
+        valSpan = ` <span class="tk-val">${esc(val)}</span>`;
+      }
+    }
+    out.push(`<div class="ged-line ${lvl === 0 ? 'lvl0' : ''}"><span class="gl-num">${i + 1}</span><span class="gl-body">${indent}${lvlSpan}${idSpan}${tagSpan}${valSpan}</span></div>`);
+  }
+  return out.join('') || '<div style="padding:18px;color:#8EA5BC">No lines match current filter.</div>';
+}
+
+function scrollSyntaxId(id) {
+  const el = document.getElementById('syn-' + id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderGedSyntax(body, node, parsed) {
+  const filters = ['ALL', 'HEAD', 'INDI', 'FAM', 'OBJE', 'LABL'];
+  body.innerHTML = `
+    ${node.boilerplateLines > 0 ? `
+      <div class="boiler-alert">
+        <span><strong>Original Raw File Notice:</strong> This file originally contained <strong>${node.totalLines.toLocaleString()} lines</strong>, of which <strong>${node.boilerplateLines.toLocaleString()} lines (${Math.round(node.boilerplateLines / node.totalLines * 100)}%)</strong> were MacFamilyTree generic <code>_STF</code>/<code>_STE</code> boilerplate omitted here for legibility.</span>
+      </div>
+    ` : ''}
+    <div class="syntax-toolbar">
+      ${filters.map(f => `<button class="filter-chip ${STATE.syntaxFilter === f ? 'active' : ''}" onclick="setSyntaxFilter('${f}')">${f}</button>`).join('')}
+      <input class="search-input" style="width:240px;margin-left:auto;padding-left:12px" type="search" value="${esc(STATE.syntaxQuery)}" placeholder="Filter lines (e.g. MAP, DATE, NOTE)..." oninput="setSyntaxQuery(this.value)" />
+    </div>
+    <div id="syntaxCodeBox" class="ged-code-box">${highlightGedLines(parsed.lines, STATE.syntaxFilter, STATE.syntaxQuery)}</div>
+  `;
+}
+function setSyntaxFilter(f) {
+  STATE.syntaxFilter = f;
+  const node = NODE_BY_PATH.get(STATE.selectedPath);
+  if (node) renderGedSyntax(document.getElementById('gedTabContent'), node, parseGedcom(node));
+}
+function setSyntaxQuery(q) {
+  STATE.syntaxQuery = q;
+  const node = NODE_BY_PATH.get(STATE.selectedPath);
+  if (node) {
+    const parsed = parseGedcom(node);
+    document.getElementById('syntaxCodeBox').innerHTML = highlightGedLines(parsed.lines, STATE.syntaxFilter, STATE.syntaxQuery);
+  }
+}
+
+function renderGedCoordsMedia(body, node, parsed) {
+  const coordsRows = parsed.coordsList.map(c => {
+    const { lat, lon } = gedLatLonToDec(c.lati, c.longi);
+    return `
+      <tr>
+        <td><span class="id-tag">${esc(c.indiId)}</span> <span style="unicode-bidi:plaintext">${esc(c.indiName)}</span></td>
+        <td><code>${esc(c.eventTag)}</code></td>
+        <td style="direction:rtl;text-align:right">${esc(c.plac)}${c.addr ? `<div style="font-size:12px;color:var(--ink-muted)">${esc(c.addr)}</div>` : ''}</td>
+        <td><code>${esc(c.geo || '—')}</code></td>
+        <td><code>${lat.toFixed(5)}°, ${lon.toFixed(5)}°</code><div style="font-size:11px;color:var(--ink-muted)">${esc(c.dms)}</div></td>
+        <td><a class="coord-pill" href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}" target="_blank" rel="noopener">Open Map ↗</a></td>
+      </tr>
+    `;
+  }).join('');
+
+  const mediaCards = Array.from(parsed.objes.values()).map(o => `
+    <div class="item-card" onclick="${o.resolvedPath ? `selectPath('${esc(o.resolvedPath)}')` : ''}">
+      <div class="item-thumb" style="height:210px">
+        ${o.resolvedPath ? `<img src="${encodePath(o.resolvedPath)}" alt="${esc(o.titl)}" loading="lazy" />` : `<div style="color:var(--ink-muted)">Missing file: ${esc(o.file)}</div>`}
+      </div>
+      <div class="item-body">
+        <div class="item-title" style="direction:rtl;text-align:right">${esc(o.titl)}</div>
+        <div style="font-size:12px;color:var(--ink-secondary);direction:rtl;text-align:right;line-height:1.5;margin-top:4px">${esc(o.note)}</div>
+        <div class="item-sub" style="margin-top:8px">
+          <span>${esc(o.id)} · ${esc(o.file)}</span>
+          <span class="kind-badge kb-ged">Preview</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  body.innerHTML = `
+    <div class="section-heading" style="margin-top:0">Linked Archival Media (${parsed.objes.size} OBJE Records)</div>
+    ${parsed.objes.size ? `<div class="folder-grid" style="grid-template-columns:repeat(auto-fill,minmax(310px,1fr));margin-bottom:24px">${mediaCards}</div>` : '<div class="head-note-box" style="text-align:left;direction:ltr;margin-bottom:24px">No media objects linked in this GEDCOM file.</div>'}
+
+    <div class="section-heading">Verified Geographic Coordinates (${parsed.coordsList.length} MAP Entries)</div>
+    ${parsed.coordsList.length ? `
+      <table class="data-table">
+        <thead><tr><th>Individual</th><th>Event</th><th>Place &amp; Address</th><th>GeoNames</th><th>WGS84 / DMS</th><th>Map</th></tr></thead>
+        <tbody>${coordsRows}</tbody>
+      </table>
+    ` : '<div class="head-note-box" style="text-align:left;direction:ltr">No MAP / _COR / _GEO coordinates exist in this file (raw files had zero coordinates).</div>'}
+  `;
+}
+
+function renderGedCompare(body, node) {
+  const other = NODE_BY_PATH.get(node.counterpart);
+  const rawNode = node.root === 'كيفاش كانو' ? node : other;
+  const impNode = node.root === 'كيفاش رديتهم' ? node : other;
+  const rawP = parseGedcom(rawNode);
+  const impP = parseGedcom(impNode);
+
+  body.innerHTML = `
+    <div class="compare-metrics">
+      <div class="cmp-card">
+        <div class="cmp-lbl">Total File Lines</div>
+        <div class="cmp-nums"><span class="cmp-old">${rawNode.totalLines.toLocaleString()}</span> → <span class="cmp-new">${impNode.totalLines.toLocaleString()}</span></div>
+      </div>
+      <div class="cmp-card">
+        <div class="cmp-lbl">MacFamilyTree Boilerplate</div>
+        <div class="cmp-nums"><span class="cmp-old">${rawNode.boilerplateLines.toLocaleString()}</span> → <span class="cmp-new">0</span></div>
+      </div>
+      <div class="cmp-card">
+        <div class="cmp-lbl">Verified GPS Coordinates</div>
+        <div class="cmp-nums"><span class="cmp-old">${rawP.coordsList.length}</span> → <span class="cmp-new">${impP.coordsList.length}</span></div>
+      </div>
+      <div class="cmp-card">
+        <div class="cmp-lbl">Linked Media (OBJE)</div>
+        <div class="cmp-nums"><span class="cmp-old">${rawP.objes.size}</span> → <span class="cmp-new">${impP.objes.size}</span></div>
+      </div>
+      <div class="cmp-card">
+        <div class="cmp-lbl">HEAD Methodological Notes</div>
+        <div class="cmp-nums"><span class="cmp-old">${rawP.head.notes.length}</span> → <span class="cmp-new">${impP.head.notes.length}</span></div>
+      </div>
+    </div>
+
+    <div class="compare-split">
+      <div class="cmp-col">
+        <div class="cmp-col-head raw">
+          <span>كيفاش كانو — Original Raw (${rawNode.totalLines.toLocaleString()} lines)</span>
+          <button class="mini-btn" onclick="selectPath('${esc(rawNode.path)}', {gedTab:'structure'})">Open</button>
+        </div>
+        <div class="cmp-code-wrap">
+          <div class="ged-code-box" style="border:none;border-radius:0">${highlightGedLines(rawP.lines, 'ALL', '')}</div>
+        </div>
+      </div>
+      <div class="cmp-col">
+        <div class="cmp-col-head imp">
+          <span>كيفاش رديتهم — Improved 5.5.1 (${impNode.totalLines.toLocaleString()} lines)</span>
+          <button class="mini-btn" onclick="selectPath('${esc(impNode.path)}', {gedTab:'structure'})">Open</button>
+        </div>
+        <div class="cmp-code-wrap">
+          <div class="ged-code-box" style="border:none;border-radius:0">${highlightGedLines(impP.lines, 'ALL', '')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function copyGedcom(path) {
+  const n = NODE_BY_PATH.get(path);
+  if (!n || !n.content) return;
+  navigator.clipboard?.writeText(n.content).then(() => showToast('GEDCOM copied to clipboard')).catch(() => showToast('Copy blocked by browser'));
+}
+
+// ---------------------------------------------------------------------------
+// IMAGE LIGHT-TABLE VIEWER (Zoom, Pan, Rotate, Before/After Slider, Filmstrip)
+// ---------------------------------------------------------------------------
+function renderImageView(host, node) {
+  const siblings = findSiblingsByKind(node, 'image');
+  const [bt, bc] = getBadge(node);
+  const canCompare = Boolean(node.rawCounterpart || node.improvedCounterpart);
+  const beforePath = node.rawCounterpart ? node.rawCounterpart : (node.improvedCounterpart ? node.path : null);
+  const afterPath = node.rawCounterpart ? node.path : (node.improvedCounterpart ? node.improvedCounterpart : null);
+  const beforeNode = beforePath ? NODE_BY_PATH.get(beforePath) : null;
+  const afterNode = afterPath ? NODE_BY_PATH.get(afterPath) : null;
+
+  const filmHtml = siblings.map(s => `
+    <div class="film-item ${s.path === node.path ? 'active' : ''}" onclick="selectPath('${esc(s.path)}')">
+      <img src="${encodePath(s.path)}" alt="${esc(s.name)}" loading="lazy" />
+      <div class="film-name" title="${esc(s.name)}">${esc(s.name)}</div>
+    </div>
+  `).join('');
+
+  host.innerHTML = `
+    <div class="img-viewer-wrap">
+      <div class="img-toolbar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="kind-badge ${bc}" style="font-size:11.5px;padding:3px 8px">${bt}</span>
+          <strong style="font-size:13.5px">${esc(node.name)}</strong>
+          <span class="meta-chip">${node.width} × ${node.height} px</span>
+          <span class="meta-chip">${fmtBytes(node.size)}</span>
+        </div>
+        <div class="img-controls">
+          ${!STATE.beforeAfter ? `
+            <button class="mini-btn" onclick="imgZoom(-0.25)">−</button>
+            <button class="mini-btn" id="zoomReadout" onclick="imgReset()">${Math.round(STATE.zoom * 100)}%</button>
+            <button class="mini-btn" onclick="imgZoom(0.25)">+</button>
+            <button class="mini-btn" onclick="imgSetZoom(1)">Fit</button>
+            <button class="mini-btn" onclick="imgSetZoom(2)">200%</button>
+            <button class="mini-btn" onclick="imgRotate()">Rotate 90°</button>
+            <button class="mini-btn" onclick="imgToggleBg()">${STATE.lightBg ? 'Dark Table' : 'Light Table'}</button>
+          ` : `
+            <span style="font-size:12.5px;color:var(--ink-secondary);font-weight:600">Drag divider across the scan to compare resolution</span>
+          `}
+          ${canCompare ? `<button class="mini-btn" style="border-color:var(--accent-emerald);color:var(--accent-emerald);font-weight:700" onclick="toggleBeforeAfter()">${STATE.beforeAfter ? 'Single Image View' : 'Before / After Slider'}</button>` : ''}
+        </div>
+      </div>
+
+      <div id="imgStage" class="img-stage ${STATE.lightBg ? 'light-bg' : ''}">
+        ${STATE.beforeAfter && beforePath && afterPath ? `
+          <div class="ba-container">
+            <img class="ba-img-after" src="${encodePath(afterPath)}" alt="Enhanced scan" />
+            <div class="ba-before-clip" id="baClip" style="clip-path:inset(0 ${100 - STATE.baSplit}% 0 0)">
+              <img class="ba-img-before" src="${encodePath(beforePath)}" alt="Original low-res scan" />
+            </div>
+            <div class="ba-divider" id="baDiv" style="left:${STATE.baSplit}%"><div class="ba-handle">⇄</div></div>
+            <div class="ba-label left">كيفاش كانو (${beforeNode.width}×${beforeNode.height})</div>
+            <div class="ba-label right">كيفاش رديتهم (${afterNode.width}×${afterNode.height})</div>
+            <input class="ba-range" type="range" min="0" max="100" value="${STATE.baSplit}" oninput="updateBaSplit(this.value)" aria-label="Before and after split" />
+          </div>
+        ` : `
+          <img id="stageImg" class="stage-img" src="${encodePath(node.path)}" alt="${esc(node.name)}" />
+        `}
+      </div>
+
+      ${siblings.length > 1 ? `<div class="filmstrip">${filmHtml}</div>` : ''}
+    </div>
+  `;
+
+  if (!STATE.beforeAfter) wireStagePanZoom();
+}
+
+function applyImgTransform() {
+  const img = document.getElementById('stageImg');
+  if (!img) return;
+  img.style.transform = `translate(${STATE.panX}px, ${STATE.panY}px) scale(${STATE.zoom}) rotate(${STATE.rotate}deg)`;
+  const z = document.getElementById('zoomReadout');
+  if (z) z.textContent = Math.round(STATE.zoom * 100) + '%';
+}
+function imgZoom(delta) {
+  STATE.zoom = Math.max(0.25, Math.min(6, STATE.zoom + delta));
+  applyImgTransform();
+}
+function imgSetZoom(val) {
+  STATE.zoom = val; STATE.panX = 0; STATE.panY = 0;
+  applyImgTransform();
+}
+function imgReset() {
+  STATE.zoom = 1; STATE.panX = 0; STATE.panY = 0; STATE.rotate = 0;
+  applyImgTransform();
+}
+function imgRotate() {
+  STATE.rotate = (STATE.rotate + 90) % 360;
+  applyImgTransform();
+}
+function imgToggleBg() {
+  STATE.lightBg = !STATE.lightBg;
+  const n = NODE_BY_PATH.get(STATE.selectedPath);
+  if (n) renderImageView(document.getElementById('viewerHost'), n);
+}
+function toggleBeforeAfter() {
+  STATE.beforeAfter = !STATE.beforeAfter;
+  const n = NODE_BY_PATH.get(STATE.selectedPath);
+  if (n) { renderBreadcrumb(n); renderImageView(document.getElementById('viewerHost'), n); }
+}
+function updateBaSplit(v) {
+  STATE.baSplit = Number(v);
+  const clip = document.getElementById('baClip');
+  const div = document.getElementById('baDiv');
+  if (clip) clip.style.clipPath = `inset(0 ${100 - STATE.baSplit}% 0 0)`;
+  if (div) div.style.left = `${STATE.baSplit}%`;
+}
+
+function wireStagePanZoom() {
+  const stage = document.getElementById('imgStage');
+  if (!stage) return;
+  applyImgTransform();
+  let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  stage.onmousedown = e => {
+    dragging = true; sx = e.clientX; sy = e.clientY; ox = STATE.panX; oy = STATE.panY;
+  };
+  window.onmousemove = e => {
+    if (!dragging) return;
+    STATE.panX = ox + (e.clientX - sx);
+    STATE.panY = oy + (e.clientY - sy);
+    applyImgTransform();
+  };
+  window.onmouseup = () => { dragging = false; };
+  stage.onwheel = e => {
+    e.preventDefault();
+    imgZoom(e.deltaY < 0 ? 0.2 : -0.2);
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Simple Markdown Viewer (for README_BATCH_REPORT.md)
+// ---------------------------------------------------------------------------
+function renderMarkdownView(host, node) {
+  const lines = (node.content || '').split(/\r?\n/);
+  let html = '';
+  let inList = false;
+  let inTable = false;
+
+  const fmtInline = s => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.startsWith('|') && l.endsWith('|')) {
+      const cells = l.slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^[-:]+$/.test(c))) continue;
+      if (!inTable) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += '<table><thead><tr>' + cells.map(c => `<th>${fmtInline(c)}</th>`).join('') + '</tr></thead><tbody>';
+        inTable = true;
+      } else {
+        html += '<tr>' + cells.map(c => `<td>${fmtInline(c)}</td>`).join('') + '</tr>';
+      }
+      continue;
+    } else if (inTable) {
+      html += '</tbody></table>'; inTable = false;
+    }
+
+    if (/^[-*] /.test(l.trim())) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${fmtInline(l.trim().slice(2))}</li>`;
+      continue;
+    } else if (inList) {
+      html += '</ul>'; inList = false;
+    }
+
+    if (l.startsWith('# ')) html += `<h1>${fmtInline(l.slice(2))}</h1>`;
+    else if (l.startsWith('## ')) html += `<h2>${fmtInline(l.slice(3))}</h2>`;
+    else if (l.startsWith('---')) html += '<hr style="border:none;border-top:1px solid var(--border);margin:18px 0"/>';
+    else if (/^\d+\. /.test(l)) html += `<p>${fmtInline(l)}</p>`;
+    else if (l.trim()) html += `<p>${fmtInline(l)}</p>`;
+  }
+  if (inList) html += '</ul>';
+  if (inTable) html += '</tbody></table>';
+  host.innerHTML = `<div class="md-sheet">${html}</div>`;
+}
+
+// Keyboard shortcuts for image filmstrip navigation
+window.addEventListener('keydown', e => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  const cur = NODE_BY_PATH.get(STATE.selectedPath);
+  if (cur && cur.kind === 'image' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    const sibs = findSiblingsByKind(cur, 'image');
+    const idx = sibs.findIndex(s => s.path === cur.path);
+    if (idx !== -1 && sibs.length > 1) {
+      const next = sibs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + sibs.length) % sibs.length];
+      selectPath(next.path);
+    }
+  }
+});
+
+// Boot
+showWorkspaceHome();
+</script>
+</body>
+</html>
