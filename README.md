@@ -1,10 +1,10 @@
 # Explorateur d’archives et inspecteur GEDCOM
 
-**🌐 Démonstration Vercel :** _en attente de déploiement — aucune URL de production vérifiée_.
+**🌐 Démonstration Vercel :** [https://genealogy-study-case-file-explorer-lina-a760.vercel.app](https://genealogy-study-case-file-explorer-lina-a760.vercel.app)
 
 **📂 Code source GitHub :** https://github.com/lina-techno/genealogy-study-case-file-explorer
 
-![Documentation](https://img.shields.io/badge/documentation-fran%C3%A7ais-26507c) ![Déploiement](https://img.shields.io/badge/Vercel-%C3%A0%20configurer-lightgrey)
+![Documentation](https://img.shields.io/badge/documentation-fran%C3%A7ais-26507c) ![Déploiement](https://img.shields.io/badge/Vercel-production-brightgreen)
 
 ---
 
